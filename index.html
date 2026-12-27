@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pantau Kebiasaan</title>
+<meta name="claude:search" content="Pelacak kebiasaan harian berbahasa Indonesia untuk mencatat rokok, sholat, tidur, suasana hati, dan kebiasaan buatan sendiri, dengan grafik sederhana.">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1f5c52">
+<style>
+:root{--bg:#eef3f1;--card:#fff;--ink:#14302b;--mute:#5d736e;--line:#cfdcd8;--main:#1f5c52;--on:#fff;--amber:#b86b12;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1d1a;--card:#172b27;--ink:#e4efec;--mute:#93aba5;--line:#2c453f;--main:#6fc2b0;--on:#0f1d1a;--amber:#eaa34b}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1d1a;--card:#172b27;--ink:#e4efec;--mute:#93aba5;--line:#2c453f;--main:#6fc2b0;--on:#0f1d1a;--amber:#eaa34b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:16px 14px 90px}
+h1{font-size:1.4rem;margin:0}h2{font-size:1.05rem;margin:22px 0 8px}
+section{background:var(--card);border-radius:14px;padding:12px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 10px;max-width:100%}
+button{cursor:pointer}.p{background:var(--main);color:var(--on);border-color:var(--main)}
+.r{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0}.r>span:first-child{flex:1}
+small{color:var(--mute)}.big{font-size:2.6rem;font-weight:700;color:var(--amber);line-height:1.1}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;border-radius:0;padding:14px 0}nav .p{border-radius:0}
+.strip{position:relative;height:34px;border-bottom:2px solid var(--line)}
+.strip i{position:absolute;bottom:0;width:2px;height:30px;background:var(--main)}.strip b{position:absolute;bottom:0;width:3px;height:16px;background:var(--amber)}
+.bars{display:flex;gap:2px;align-items:flex-end;height:90px}.bars div{flex:1;background:var(--amber);min-height:1px}
+textarea{width:100%}
+</style></head><body><main></main><nav></nav>
+<script>
+const LAT=-7.40,LON=109.95,TZ=7,QUIT='2027-02-08',P=['Subuh','Dzuhur','Ashar','Maghrib','Isya'],MOOD=['😞','😕','😐','🙂','😄'];
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const hm=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+let S={days:{},habits:[{id:1,n:'Tilawah',t:'cek'},{id:2,n:'Gelas air',t:'angka'}]},tab=0,date=key(new Date()),urge=0,msg='';
+try{S=JSON.parse(localStorage.pantau)||S}catch(e){}
+const save=()=>{try{localStorage.pantau=JSON.stringify(S)}catch(e){msg='Penyimpanan penuh atau diblokir. Data belum tersimpan.'}render()};
+const day=(k=date)=>S.days[k]||{rok:[],sh:{},h:{}};
+const edit=f=>{const d=day();f(d);S.days[date]=d;save()};
+const at=(k,t)=>new Date(k+'T'+t);
+const add=(k,n)=>{const d=at(k,'12:00');d.setDate(d.getDate()+n);return key(d)};
+/* Sudut Kemenag: Subuh 20°, Isya 18°, ikhtiyat 2 menit */
+function times(k){const R=Math.PI/180,d=Date.parse(k+'T05:00Z')/864e5+2440587.5-2451545;
+const g=(357.529+.98560028*d)*R,q=280.459+.98564736*d,L=(q+1.915*Math.sin(g)+.02*Math.sin(2*g))*R,e=(23.439-36e-8*d)*R;
+const ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L))/R/15,dec=Math.asin(Math.sin(e)*Math.sin(L));
+const eq=((q/15-ra)%24+36)%24-12,noon=12+TZ-LON/15-eq,l=LAT*R;
+const H=a=>Math.acos((Math.sin(a*R)-Math.sin(l)*Math.sin(dec))/Math.cos(l)/Math.cos(dec))/R/15;
+const asr=Math.atan(1/(1+Math.tan(Math.abs(l-dec))))/R;
+const T=(h,m=2)=>new Date(Date.parse(k+'T00:00Z')+(h-TZ)*36e5+m*6e4);
+return{p:[T(noon-H(-20)),T(noon),T(noon+H(asr)),T(noon+H(-.833)),T(noon+H(-18))],sun:T(noon-H(-.833),-2)}}
+function sholat(i){const t=times(date),s=t.p[i],end=i==0?t.sun:i==4?times(add(date,1)).p[0]:t.p[i+1],now=new Date();
+if(now<s){msg='Belum masuk waktu '+P[i]+'.';return render()}
+edit(d=>d.sh[i]=now>=end?'qadha':now-s<=36e5?'tepat':'telat')}
+const limit=k=>k>=QUIT?0:k>='2027-02-01'?3:k>='2027-01-25'?5:k>='2027-01-18'?8:k>='2027-01-11'?11:k>='2027-01-04'?14:null;
+function smoke(m){const n=new Date(),tr=document.getElementById('tr').value;edit(d=>d.rok.push({t:hm(n),m,tr}))}
+function sleepH(d){if(!d.tidur||!d.bangun)return null;let [a,b]=[d.tidur,d.bangun].map(x=>+x.slice(0,2)+x.slice(3)/60);return (b-a+24)%24}
+const opt=(a,v)=>a.map(x=>`<option value="${x[0]}"${x[0]===v?' selected':''}>${x[1]}</option>`).join('');
+const bars=(v,l)=>`<div class="bars">${v.map((x,i)=>`<div title="${l[i]}: ${x}" style="height:${x/Math.max(1,...v)*100}%"></div>`).join('')}</div>`;
+function today(){const d=day(),t=times(date),lim=limit(date),left=Math.ceil((at(QUIT,'00:00')-at(key(new Date()),'00:00'))/864e5);
+const pos=x=>(x.getHours()*60+x.getMinutes())/14.4;
+return `<div class="r"><span><h1>Hari ini</h1></span><input type="date" value="${date}" onchange="date=this.value||date;render()"></div>
+<div class="strip" aria-label="Garis waktu 24 jam">${t.p.map(x=>`<i style="left:${pos(x)}%"></i>`).join('')}${d.rok.map(r=>`<b style="left:${pos(at(date,r.t))}%"></b>`).join('')}</div>
+<small>Garis hijau: waktu sholat. Garis jingga: rokok.</small>
+<h2>Rokok</h2><section><div class="big">${d.rok.length} batang</div>
+<div>${lim===null?'Masa pencatatan awal':'Batas hari ini: '+lim}. ${left>0?left+' hari menuju berhenti.':'Target: tanpa rokok.'}</div>
+<div class="r"><select id="tr">${opt(['Tanpa pemicu','Kopi','Habis makan','Stres','Bosan','Ngobrol'].map(x=>[x,x]))}</select></div>
+<div class="r"><button class="p" onclick="smoke('Esse')">+1 Esse</button><button class="p" onclick="smoke('Sampoerna')">+1 Sampoerna</button>
+<button onclick="urge=Date.now()+3e5;render()">Lagi ingin merokok</button></div><div id="urge"></div>
+${d.rok.map((r,i)=>`<div class="r"><span>${r.m} <small>${r.tr}</small></span><input type="time" value="${r.t}" onchange="edit(d=>d.rok[${i}].t=this.value)"><button aria-label="Hapus" onclick="edit(d=>d.rok.splice(${i},1))">✕</button></div>`).join('')}</section>
+<h2>Sholat</h2><section>${P.map((n,i)=>`<div class="r"><span>${n} <small>${hm(t.p[i])}</small></span><button onclick="sholat(${i})">Sudah</button><select aria-label="Status ${n}" onchange="edit(d=>d.sh[${i}]=this.value)">${opt([['','Belum dicatat'],['tepat','Tepat waktu'],['telat','Telat'],['qadha','Qadha'],['lewat','Terlewat']],d.sh[i]||'')}</select></div>`).join('')}</section>
+<h2>Tidur</h2><section>${[['tidur','Tidur (semalam)'],['bangun','Bangun pagi']].map(([k,n])=>`<div class="r"><span>${n}</span><input type="time" value="${d[k]||''}" onchange="edit(d=>d.${k}=this.value)"></div>`).join('')}<small>${sleepH(d)===null?'Salin jamnya dari Huawei Health.':'Durasi '+sleepH(d).toFixed(1)+' jam'}</small></section>
+<h2>Suasana hati</h2><section><div class="r">${MOOD.map((m,i)=>`<button class="${d.mood===i?'p':''}" onclick="edit(d=>d.mood=${i})">${m}</button>`).join('')}</div><textarea placeholder="Catatan singkat" onchange="edit(d=>d.note=this.value)">${esc(d.note||'')}</textarea></section>
+<h2>Kebiasaan lain</h2><section>${S.habits.filter(h=>!h.off).map(h=>`<div class="r"><span>${esc(h.n)}</span>${h.t=='cek'?`<input type="checkbox" aria-label="${esc(h.n)}" ${d.h[h.id]?'checked':''} onchange="edit(d=>d.h[${h.id}]=this.checked)">`:`<input style="width:110px" type="${h.t=='waktu'?'time':'number'}" min="0" aria-label="${esc(h.n)}" value="${d.h[h.id]??''}" onchange="edit(d=>d.h[${h.id}]=this.value)">`}</div>`).join('')||'<small>Tambahkan lewat menu Kelola.</small>'}</section>`}
+function stats(){const keys=n=>[...Array(n)].map((_,i)=>add(key(new Date()),i-n+1));
+const k30=keys(30),all=k30.flatMap(k=>Object.values(day(k).sh).filter(x=>x)),pct=(a,v)=>a.length?Math.round(a.filter(x=>x==v).length/a.length*100)+'%':'–';
+const hours=Array(24).fill(0);k30.forEach(k=>day(k).rok.forEach(r=>{if(r.t)hours[+r.t.slice(0,2)]++}));
+const k7=keys(14),sl=k30.map(k=>sleepH(day(k))).filter(x=>x!==null);
+return `<h1>Statistik</h1><h2>Rokok, 14 hari</h2><section>${bars(k7.map(k=>day(k).rok.length),k7)}<small>${k7.map(k=>day(k).rok.length).join(', ')}</small></section>
+<h2>Jam rawan, 30 hari</h2><section>${bars(hours,hours.map((_,i)=>'Jam '+i))}<small>Kiri jam 00, kanan jam 23. ${Math.max(...hours)?'Paling sering: jam '+hours.indexOf(Math.max(...hours))+'.':'Belum ada data.'}</small></section>
+<h2>Sholat, 30 hari (dari yang dicatat)</h2><section>${[['tepat','Tepat waktu'],['telat','Telat'],['qadha','Qadha'],['lewat','Terlewat']].map(([v,n])=>`<div class="r"><span>${n}</span><b>${pct(all,v)}</b></div>`).join('')}<small>Tepat waktu per sholat: ${P.map((n,i)=>n+' '+pct(k30.map(k=>day(k).sh[i]).filter(x=>x),'tepat')).join(', ')}</small></section>
+<h2>Tidur dan hati</h2><section>Rata-rata tidur: ${sl.length?(sl.reduce((a,b)=>a+b)/sl.length).toFixed(1)+' jam':'–'}<div>${keys(14).map(k=>MOOD[day(k).mood]||'·').join(' ')}</div></section>`}
+function manage(){return `<h1>Kelola</h1><h2>Kebiasaan</h2><section>${S.habits.map((h,i)=>`<div class="r"><span>${esc(h.n)}</span><button onclick="S.habits[${i}].off=!S.habits[${i}].off;save()">${h.off?'Aktifkan':'Arsipkan'}</button><button onclick="del(${i},this)">Hapus</button></div>`).join('')}
+<div class="r"><input id="nn" placeholder="Nama kebiasaan"><select id="nt">${opt([['cek','Ceklis'],['angka','Angka'],['waktu','Jam']])}</select><button class="p" onclick="addH()">Tambah</button></div></section>
+<h2>Cadangan data</h2><section><textarea id="bk" rows="4" placeholder="Teks cadangan"></textarea><div class="r"><button onclick="bk.value=JSON.stringify(S);bk.select()">Tampilkan cadangan</button><button onclick="restore()">Pulihkan dari teks</button></div><small>Salin teksnya dan simpan di tempat aman.</small></section>`}
+function addH(){const n=nn.value.trim();if(!n)return;S.habits.push({id:Date.now(),n,t:nt.value});save()}
+function del(i,b){if(b.textContent=='Hapus'){b.textContent='Yakin hapus?';return}const id=S.habits[i].id;S.habits.splice(i,1);Object.values(S.days).forEach(d=>delete d.h[id]);save()}
+function restore(){try{const x=JSON.parse(bk.value);if(!x.days||!x.habits)throw 0;S=x;msg='Data dipulihkan.';save()}catch(e){msg='Teks cadangan tidak valid.';render()}}
+function render(){document.querySelector('main').innerHTML=(msg?`<p role="status">${msg}</p>`:'')+[today,stats,manage][tab]();msg='';
+document.querySelector('nav').innerHTML=['Hari ini','Statistik','Kelola'].map((n,i)=>`<button class="${i==tab?'p':''}" onclick="tab=${i};render();scrollTo(0,0)">${n}</button>`).join('');tick()}
+function tick(){const e=document.getElementById('urge');if(!e||!urge)return;const s=Math.round((urge-Date.now())/1000);
+e.textContent=s>0?`Tunda dulu ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}. Tarik napas 4 hitungan, buang 6 hitungan, minum air.`:'5 menit lewat. Anda berhasil menunda.'}
+setInterval(tick,1000);render();
+if('serviceWorker'in navigator&&!location.hostname.includes('claude'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
