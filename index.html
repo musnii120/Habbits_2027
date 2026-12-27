@@ -28,8 +28,9 @@ const LAT=-7.40,LON=109.95,TZ=7,QUIT='2027-02-08',P=['Subuh','Dzuhur','Ashar','M
 const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const hm=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-let S={days:{},habits:[{id:1,n:'Tilawah',t:'cek'},{id:2,n:'Gelas air',t:'angka'}]},tab=0,date=key(new Date()),urge=0,msg='';
+let S={days:{},habits:[]},tab=0,date=key(new Date()),urge=0,msg='';
 try{S=JSON.parse(localStorage.pantau)||S}catch(e){}
+if(!S.jam){S.jam={b:'06:00',t:'22:00'};S.habits=S.habits.filter(h=>h.id>2);S.habits.unshift({id:3,n:'Misi Pribadi',t:'yn'})}
 const save=()=>{try{localStorage.pantau=JSON.stringify(S)}catch(e){msg='Penyimpanan penuh atau diblokir. Data belum tersimpan.'}render()};
 const day=(k=date)=>S.days[k]||{rok:[],sh:{},h:{}};
 const edit=f=>{const d=day();f(d);S.days[date]=d;save()};
@@ -52,6 +53,13 @@ function smoke(m){const n=new Date(),tr=document.getElementById('tr').value;edit
 function sleepH(d){if(!d.tidur||!d.bangun)return null;let [a,b]=[d.tidur,d.bangun].map(x=>+x.slice(0,2)+x.slice(3)/60);return (b-a+24)%24}
 const opt=(a,v)=>a.map(x=>`<option value="${x[0]}"${x[0]===v?' selected':''}>${x[1]}</option>`).join('');
 const bars=(v,l)=>`<div class="bars">${v.map((x,i)=>`<div title="${l[i]}: ${x}" style="height:${x/Math.max(1,...v)*100}%"></div>`).join('')}</div>`;
+const mn=t=>+t.slice(0,2)*60+ +t.slice(3),jm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(Math.round(m)%60).padStart(2,'0');
+function plan(d,lim){if(lim===null)return'<small>Jadwal jam mulai 4 Januari. Sekarang cukup catat.</small>';if(!lim)return'';
+const sisa=lim-d.rok.length;if(sisa<=0)return'<p><b>Jatah hari ini sudah habis.</b></p>';
+let a=mn(S.jam.b),z=mn(S.jam.t);if(z<=a)z=1439;let list=[];
+if(d.rok.length){const last=Math.max(...d.rok.map(x=>mn(x.t||S.jam.b))),g=Math.max(0,z-last)/sisa;for(let i=1;i<=sisa;i++)list.push(Math.min(1439,Math.round(last+g*i)))}
+else for(let i=0;i<lim;i++)list.push(Math.round(a+(lim>1?(z-a)*i/(lim-1):0)));
+return`<p><b>Rokok berikutnya: ${jm(list[0])}</b><br><small>Jadwal sisa: ${list.map(jm).join(', ')}</small></p>`}
 function today(){const d=day(),t=times(date),lim=limit(date),left=Math.ceil((at(QUIT,'00:00')-at(key(new Date()),'00:00'))/864e5);
 const pos=x=>(x.getHours()*60+x.getMinutes())/14.4;
 return `<div class="r"><span><h1>Hari ini</h1></span><input type="date" value="${date}" onchange="date=this.value||date;render()"></div>
@@ -59,6 +67,8 @@ return `<div class="r"><span><h1>Hari ini</h1></span><input type="date" value="$
 <small>Garis hijau: waktu sholat. Garis jingga: rokok.</small>
 <h2>Rokok</h2><section><div class="big">${d.rok.length} batang</div>
 <div>${lim===null?'Masa pencatatan awal':'Batas hari ini: '+lim}. ${left>0?left+' hari menuju berhenti.':'Target: tanpa rokok.'}</div>
+${plan(d,lim)}
+<div class="r"><span>Jam aktif</span>${['b','t'].map(k=>`<input type="time" aria-label="${k=='b'?'Bangun':'Tidur'}" value="${S.jam[k]}" onchange="S.jam.${k}=this.value||S.jam.${k};save()">`).join('')}</div>
 <div class="r"><select id="tr">${opt(['Tanpa pemicu','Kopi','Habis makan','Stres','Bosan','Ngobrol'].map(x=>[x,x]))}</select></div>
 <div class="r"><button class="p" onclick="smoke('Esse')">+1 Esse</button><button class="p" onclick="smoke('Sampoerna')">+1 Sampoerna</button>
 <button onclick="urge=Date.now()+3e5;render()">Lagi ingin merokok</button></div><div id="urge"></div>
@@ -66,7 +76,7 @@ ${d.rok.map((r,i)=>`<div class="r"><span>${r.m} <small>${r.tr}</small></span><in
 <h2>Sholat</h2><section>${P.map((n,i)=>`<div class="r"><span>${n} <small>${hm(t.p[i])}</small></span><button onclick="sholat(${i})">Sudah</button><select aria-label="Status ${n}" onchange="edit(d=>d.sh[${i}]=this.value)">${opt([['','Belum dicatat'],['tepat','Tepat waktu'],['telat','Telat'],['qadha','Qadha'],['lewat','Terlewat']],d.sh[i]||'')}</select></div>`).join('')}</section>
 <h2>Tidur</h2><section>${[['tidur','Tidur (semalam)'],['bangun','Bangun pagi']].map(([k,n])=>`<div class="r"><span>${n}</span><input type="time" value="${d[k]||''}" onchange="edit(d=>d.${k}=this.value)"></div>`).join('')}<small>${sleepH(d)===null?'Salin jamnya dari Huawei Health.':'Durasi '+sleepH(d).toFixed(1)+' jam'}</small></section>
 <h2>Suasana hati</h2><section><div class="r">${MOOD.map((m,i)=>`<button class="${d.mood===i?'p':''}" onclick="edit(d=>d.mood=${i})">${m}</button>`).join('')}</div><textarea placeholder="Catatan singkat" onchange="edit(d=>d.note=this.value)">${esc(d.note||'')}</textarea></section>
-<h2>Kebiasaan lain</h2><section>${S.habits.filter(h=>!h.off).map(h=>`<div class="r"><span>${esc(h.n)}</span>${h.t=='cek'?`<input type="checkbox" aria-label="${esc(h.n)}" ${d.h[h.id]?'checked':''} onchange="edit(d=>d.h[${h.id}]=this.checked)">`:`<input style="width:110px" type="${h.t=='waktu'?'time':'number'}" min="0" aria-label="${esc(h.n)}" value="${d.h[h.id]??''}" onchange="edit(d=>d.h[${h.id}]=this.value)">`}</div>`).join('')||'<small>Tambahkan lewat menu Kelola.</small>'}</section>`}
+<h2>Kebiasaan lain</h2><section>${S.habits.filter(h=>!h.off).map(h=>`<div class="r"><span>${esc(h.n)}</span>${h.t=='yn'?[['Ya',true],['Tidak',false]].map(([n,v])=>`<button class="${d.h[h.id]===v?'p':''}" onclick="edit(d=>d.h[${h.id}]=${v})">${n}</button>`).join(''):h.t=='cek'?`<input type="checkbox" aria-label="${esc(h.n)}" ${d.h[h.id]?'checked':''} onchange="edit(d=>d.h[${h.id}]=this.checked)">`:`<input style="width:110px" type="${h.t=='waktu'?'time':'number'}" min="0" aria-label="${esc(h.n)}" value="${d.h[h.id]??''}" onchange="edit(d=>d.h[${h.id}]=this.value)">`}</div>`).join('')||'<small>Tambahkan lewat menu Kelola.</small>'}</section>`}
 function stats(){const keys=n=>[...Array(n)].map((_,i)=>add(key(new Date()),i-n+1));
 const k30=keys(30),all=k30.flatMap(k=>Object.values(day(k).sh).filter(x=>x)),pct=(a,v)=>a.length?Math.round(a.filter(x=>x==v).length/a.length*100)+'%':'–';
 const hours=Array(24).fill(0);k30.forEach(k=>day(k).rok.forEach(r=>{if(r.t)hours[+r.t.slice(0,2)]++}));
@@ -76,7 +86,7 @@ return `<h1>Statistik</h1><h2>Rokok, 14 hari</h2><section>${bars(k7.map(k=>day(k
 <h2>Sholat, 30 hari (dari yang dicatat)</h2><section>${[['tepat','Tepat waktu'],['telat','Telat'],['qadha','Qadha'],['lewat','Terlewat']].map(([v,n])=>`<div class="r"><span>${n}</span><b>${pct(all,v)}</b></div>`).join('')}<small>Tepat waktu per sholat: ${P.map((n,i)=>n+' '+pct(k30.map(k=>day(k).sh[i]).filter(x=>x),'tepat')).join(', ')}</small></section>
 <h2>Tidur dan hati</h2><section>Rata-rata tidur: ${sl.length?(sl.reduce((a,b)=>a+b)/sl.length).toFixed(1)+' jam':'–'}<div>${keys(14).map(k=>MOOD[day(k).mood]||'·').join(' ')}</div></section>`}
 function manage(){return `<h1>Kelola</h1><h2>Kebiasaan</h2><section>${S.habits.map((h,i)=>`<div class="r"><span>${esc(h.n)}</span><button onclick="S.habits[${i}].off=!S.habits[${i}].off;save()">${h.off?'Aktifkan':'Arsipkan'}</button><button onclick="del(${i},this)">Hapus</button></div>`).join('')}
-<div class="r"><input id="nn" placeholder="Nama kebiasaan"><select id="nt">${opt([['cek','Ceklis'],['angka','Angka'],['waktu','Jam']])}</select><button class="p" onclick="addH()">Tambah</button></div></section>
+<div class="r"><input id="nn" placeholder="Nama kebiasaan"><select id="nt">${opt([['cek','Ceklis'],['angka','Angka'],['waktu','Jam'],['yn','Ya/Tidak']])}</select><button class="p" onclick="addH()">Tambah</button></div></section>
 <h2>Cadangan data</h2><section><textarea id="bk" rows="4" placeholder="Teks cadangan"></textarea><div class="r"><button onclick="bk.value=JSON.stringify(S);bk.select()">Tampilkan cadangan</button><button onclick="restore()">Pulihkan dari teks</button></div><small>Salin teksnya dan simpan di tempat aman.</small></section>`}
 function addH(){const n=nn.value.trim();if(!n)return;S.habits.push({id:Date.now(),n,t:nt.value});save()}
 function del(i,b){if(b.textContent=='Hapus'){b.textContent='Yakin hapus?';return}const id=S.habits[i].id;S.habits.splice(i,1);Object.values(S.days).forEach(d=>delete d.h[id]);save()}
